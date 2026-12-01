@@ -1,0 +1,73 @@
+{% extends "base/base.html" %}
+
+{% block title %}{{ title }} | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-truck-front text-primary me-2"></i> {{ title }}</h1>
+        <p class="page-subtitle">Configure FUEL_CAT fleet equipment details and operational parameters</p>
+    </div>
+    <a href="{% url 'vehicle_list' %}" class="btn btn-outline-fuel">
+        <i class="fa-solid fa-arrow-left me-1"></i> Cancel
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="cat-form-card">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Vehicle Number *</label>
+                        {{ form.vehicle_number }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Vehicle Name *</label>
+                        {{ form.vehicle_name }}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Vehicle Type *</label>
+                        {{ form.vehicle_type }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Fuel Type *</label>
+                        {{ form.fuel_type }}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Manufacturer</label>
+                        {{ form.manufacturer }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Model</label>
+                        {{ form.model }}
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Tank Capacity (Liters) *</label>
+                        {{ form.tank_capacity }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Initial Odometer (km)</label>
+                        {{ form.odometer }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Status *</label>
+                        {{ form.status }}
+                    </div>
+
+                    <div class="col-12 mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-cat-primary">
+                            <i class="fa-solid fa-save me-1"></i> Save Vehicle Record
+                        </button>
+                        <a href="{% url 'vehicle_list' %}" class="btn btn-outline-fuel">Cancel</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

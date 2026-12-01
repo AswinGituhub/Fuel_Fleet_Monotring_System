@@ -1,0 +1,208 @@
+{% extends "base/base.html" %}
+
+{% block title %}Fleet Analytics | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-chart-pie text-primary me-2"></i> Fleet Analytics & Performance</h1>
+        <p class="page-subtitle">Fuel consumption by fuel type, equipment category spending, and efficiency matrices</p>
+    </div>
+    <a href="{% url 'fuel_predictions' %}" class="btn btn-cat-primary">
+        <i class="fa-solid fa-wand-magic-sparkles me-1"></i> View Fuel Predictions &raquo;
+    </a>
+</div>
+
+<!-- Consumption by Fuel Type & Usage by Category -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="cat-card h-100">
+            <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-gas-pump text-primary me-2"></i> Fuel Usage by Fuel Type</h5>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Fuel Type</th>
+                            <th>Total Liters</th>
+                            <th>Total Cost (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in fuel_by_type %}
+                        <tr>
+                            <td class="fw-bold"><i class="fa-solid fa-circle text-primary me-2 fs-6"></i> {{ item.fuel_type }}</td>
+                            <td class="fw-bold">{{ item.total_liters }} L</td>
+                            <td class="text-success fw-bold">₹ {{ item.total_cost }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-muted text-center py-3">No fuel records.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Usage by Equipment Category -->
+    <div class="col-md-6">
+        <div class="cat-card h-100">
+            <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-truck-front text-primary me-2"></i> Spending by Equipment Category</h5>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Category</th>
+                            <th>Active Units</th>
+                            <th>Total Liters</th>
+                            <th>Total Cost (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in vehicle_type_stats %}
+                        <tr>
+                            <td class="fw-bold">{{ item.vehicle__vehicle_type }}</td>
+                            <td>{{ item.vehicle_count }}</td>
+                            <td>{{ item.total_liters }} L</td>
+                            <td class="text-success fw-bold">₹ {{ item.total_cost }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center py-3">No category data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Efficiency Metrics Table -->
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold text-dark fs-6">
+        <i class="fa-solid fa-gauge-high text-primary me-2"></i> Equipment Mileage & Efficiency Matrix
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Vehicle No.</th>
+                <th>Name & Type</th>
+                <th>Status</th>
+                <th>Refuels</th>
+                <th>Total Liters</th>
+                <th>Distance (km)</th>
+                <th>Efficiency (km/L)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in vehicle_performance %}
+            <tr>
+                <td class="fw-bold text-primary">{{ item.vehicle.vehicle_number }}</td>
+                <td>{{ item.vehicle.vehicle_name }} <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ item.vehicle.vehicle_type }}</span></td>
+                <td>
+                    {% if item.vehicle.status == 'Active' %}
+                        <span class="badge-status badge-active">Active</span>
+                    {% elif item.vehicle.status == 'Maintenance' %}
+                        <span class="badge-status badge-maintenance">Maintenance</span>
+                    {% else %}
+                        <span class="badge-status badge-inactive">Inactive</span>
+                    {% endif %}
+                </td>
+                <td>{{ item.refuels }}</td>
+                <td>{{ item.total_liters }} L</td>
+                <td>{{ item.distance }} km</td>
+                <td class="fw-bold text-success fs-6">{{ item.efficiency }} km/L</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center py-4 text-muted">No equipment performance data available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Drivers Analytics & Performance Matrix -->
+<div class="cat-table-container mt-4">
+    <div class="p-3 bg-white border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h5 class="fw-bold text-dark m-0"><i class="fa-solid fa-id-card text-primary me-2"></i> Drivers Analytics & Performance</h5>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">{{ driver_performance|length }} Drivers</span>
+        </div>
+
+        <!-- Download Report Dropdown Button -->
+        <div class="d-flex align-items-center gap-2">
+            <div class="dropdown">
+                <button class="btn btn-cat-primary dropdown-toggle" type="button" id="downloadDriverReportDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa-solid fa-download me-1"></i> Download Report
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="downloadDriverReportDropdown">
+                    <li>
+                        <a class="dropdown-item py-2" href="?export_driver=csv{% if search_query %}&driver_search={{ search_query }}{% endif %}{% if status_filter %}&driver_status={{ status_filter }}{% endif %}">
+                            <i class="fa-solid fa-file-csv text-success me-2 fs-6"></i> Download as CSV
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2" href="?export_driver=excel{% if search_query %}&driver_search={{ search_query }}{% endif %}{% if status_filter %}&driver_status={{ status_filter }}{% endif %}">
+                            <i class="fa-solid fa-file-excel text-primary me-2 fs-6"></i> Download as Excel
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2" href="?export_driver=pdf{% if search_query %}&driver_search={{ search_query }}{% endif %}{% if status_filter %}&driver_status={{ status_filter }}{% endif %}">
+                            <i class="fa-solid fa-file-pdf text-danger me-2 fs-6"></i> Download as PDF
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Drivers Table -->
+    <div class="table-responsive">
+        <table class="table table-cat mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Driver Name</th>
+                    <th>Employee ID</th>
+                    <th>Vehicle Assigned</th>
+                    <th>Total Fuel Used</th>
+                    <th class="text-center">Total Trips</th>
+                    <th>Total Distance</th>
+                    <th>Fuel Efficiency</th>
+                    <th class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in driver_performance %}
+                <tr>
+                    <td class="fw-bold text-dark">
+                        <i class="fa-solid fa-user-gear text-secondary me-2"></i> {{ d.driver_name }}
+                    </td>
+                    <td class="fw-bold text-muted">{{ d.employee_id }}</td>
+                    <td>
+                        {% if d.assigned_vehicle != 'N/A' %}
+                        <span class="badge bg-light text-dark border"><i class="fa-solid fa-truck text-primary me-1"></i> {{ d.assigned_vehicle }}</span>
+                        {% else %}
+                        <span class="text-muted fs-8">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td class="fw-bold text-primary">{{ d.total_fuel }} L</td>
+                    <td class="text-center fw-bold text-secondary">{{ d.total_trips }}</td>
+                    <td class="fw-bold">{{ d.total_distance }} km</td>
+                    <td class="fw-extrabold text-success fs-6">{{ d.efficiency }} km/L</td>
+                    <td class="text-center">
+                        {% if d.status == 'Active' %}
+                            <span class="badge-status badge-active">Active</span>
+                        {% else %}
+                            <span class="badge-status badge-inactive">Inactive</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">No drivers analytics data available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

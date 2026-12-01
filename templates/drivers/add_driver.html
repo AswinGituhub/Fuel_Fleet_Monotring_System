@@ -1,0 +1,65 @@
+{% extends "base/base.html" %}
+
+{% block title %}Add Driver | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-id-card text-primary me-2"></i> Add New Driver</h1>
+        <p class="page-subtitle">Register a new equipment operator to the FUEL_CAT system</p>
+    </div>
+    <a href="{% url 'driver_list' %}" class="btn btn-outline-fuel">
+        <i class="fa-solid fa-arrow-left me-1"></i> Cancel
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="cat-form-card">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Employee ID *</label>
+                        {{ form.employee_id }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Driver Full Name *</label>
+                        {{ form.driver_name }}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">License Number *</label>
+                        {{ form.license_number }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Phone Number *</label>
+                        {{ form.phone }}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Joining Date</label>
+                        {{ form.joining_date }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Status *</label>
+                        {{ form.status }}
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Address</label>
+                        {{ form.address }}
+                    </div>
+
+                    <div class="col-12 mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-cat-primary">
+                            <i class="fa-solid fa-save me-1"></i> Save Driver Profile
+                        </button>
+                        <a href="{% url 'driver_list' %}" class="btn btn-outline-fuel">Cancel</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

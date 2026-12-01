@@ -1,0 +1,118 @@
+{% extends "base/base.html" %}
+
+{% block title %}{{ vehicle.vehicle_number }} Details | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-truck-front text-primary me-2"></i> {{ vehicle.vehicle_number }}</h1>
+        <p class="page-subtitle">{{ vehicle.vehicle_name }} &bull; {{ vehicle.manufacturer }} {{ vehicle.model }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'vehicle_list' %}" class="btn btn-outline-fuel">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back to Vehicles
+        </a>
+        {% if user.is_superuser or user.profile.role == 'Admin' or user.profile.role == 'Manager' %}
+        <a href="{% url 'vehicle_update' vehicle.pk %}" class="btn btn-cat-primary">
+            <i class="fa-solid fa-pen-to-square me-1"></i> Edit Vehicle
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Specs & Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Total Fuel Consumed</div>
+            <div class="cat-card-value">{{ total_consumed }} <span class="fs-6 text-muted">L</span></div>
+            <i class="fa-solid fa-gas-pump cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Total Fuel Cost</div>
+            <div class="cat-card-value">₹ {{ total_cost }}</div>
+            <i class="fa-solid fa-indian-rupee-sign cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-accent">
+            <div class="cat-card-title">Est. Average Mileage</div>
+            <div class="cat-card-value">{{ avg_mileage }} <span class="fs-6 text-muted">km/L</span></div>
+            <i class="fa-solid fa-gauge-high cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-info">
+            <div class="cat-card-title">Last Refuel Date</div>
+            <div class="cat-card-value fs-5 mt-3">{{ last_refuel.date|default:"No Entries" }}</div>
+            <i class="fa-solid fa-calendar-check cat-card-icon"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Specifications Card -->
+<div class="cat-card mb-4">
+    <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-sliders text-primary me-2"></i> Vehicle Specifications</h5>
+    <div class="row g-3">
+        <div class="col-md-4"><strong>Vehicle Type:</strong> {{ vehicle.vehicle_type }}</div>
+        <div class="col-md-4"><strong>Fuel Type:</strong> {{ vehicle.fuel_type }}</div>
+        <div class="col-md-4"><strong>Tank Capacity:</strong> {{ vehicle.tank_capacity }} Liters</div>
+        <div class="col-md-4"><strong>Odometer Reading:</strong> {{ vehicle.odometer }} km</div>
+        <div class="col-md-4"><strong>Current Status:</strong> 
+            {% if vehicle.status == 'Active' %}
+                <span class="badge-status badge-active">Active</span>
+            {% elif vehicle.status == 'Maintenance' %}
+                <span class="badge-status badge-maintenance">Maintenance</span>
+            {% else %}
+                <span class="badge-status badge-inactive">Inactive</span>
+            {% endif %}
+        </div>
+        <div class="col-md-4"><strong>Created Date:</strong> {{ vehicle.created_at|date:"Y-m-d" }}</div>
+    </div>
+</div>
+
+<!-- Refuel History Table -->
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold d-flex justify-content-between align-items-center">
+        <span class="text-dark"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i> Refuel History</span>
+        {% if user.is_authenticated %}
+        <a href="{% url 'add_fuel' %}" class="btn btn-sm btn-cat-primary fw-bold">
+            <i class="fa-solid fa-plus me-1"></i> Add Fuel Entry
+        </a>
+        {% endif %}
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Driver</th>
+                <th>Odometer</th>
+                <th>Quantity (L)</th>
+                <th>Price/L (₹)</th>
+                <th>Total Cost (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in fuel_entries %}
+            <tr>
+                <td>{{ entry.date }}</td>
+                <td>{{ entry.driver.driver_name|default:"Unassigned" }}</td>
+                <td>{{ entry.odometer_reading }} km</td>
+                <td>{{ entry.quantity_liters }} L</td>
+                <td>₹ {{ entry.price_per_liter }}</td>
+                <td class="fw-bold text-success">₹ {{ entry.total_amount }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center py-4 text-muted">No fuel entries recorded for this vehicle yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base/base.html" %}
+
+{% block title %}Record Fuel Entry | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-gas-pump text-primary me-2"></i> Record Fuel Entry</h1>
+        <p class="page-subtitle">Log new fuel transaction, driver, and current odometer reading</p>
+    </div>
+    <a href="{% url 'fuel_list' %}" class="btn btn-outline-fuel">
+        <i class="fa-solid fa-arrow-left me-1"></i> Cancel
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="cat-form-card">
+            <form method="post" id="fuelForm">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Select Vehicle *</label>
+                        {{ form.vehicle }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Assigned Driver</label>
+                        {{ form.driver }}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Fuel Type *</label>
+                        {{ form.fuel_type }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Refuel Date *</label>
+                        {{ form.date }}
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Quantity (Liters) *</label>
+                        {{ form.quantity_liters }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Price per Liter (₹) *</label>
+                        {{ form.price_per_liter }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Odometer Reading (km) *</label>
+                        {{ form.odometer_reading }}
+                    </div>
+
+                    <!-- Computed Total Display -->
+                    <div class="col-12">
+                        <div class="p-3 bg-light border rounded-3 d-flex align-items-center justify-content-between">
+                            <span class="fw-bold text-dark fs-6"><i class="fa-solid fa-calculator text-primary me-2"></i> Auto-Calculated Total Amount:</span>
+                            <span class="fs-4 fw-black text-success" id="calcTotal">₹ 0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="col-12 mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-cat-primary">
+                            <i class="fa-solid fa-save me-1"></i> Save Fuel Entry
+                        </button>
+                        <a href="{% url 'fuel_list' %}" class="btn btn-outline-fuel">Cancel</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Active Rates Sidebar Info -->
+    <div class="col-lg-4">
+        <div class="cat-card">
+            <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-indian-rupee-sign text-primary me-2"></i> Current Fuel Rates</h6>
+            <ul class="list-group list-group-flush mb-3">
+                {% for rate in latest_rates %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0 bg-transparent">
+                        <span class="fw-semibold">{{ rate.fuel_type }}</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">₹ {{ rate.price_per_liter }}/L</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item px-0 text-muted bg-transparent">No fuel rates set. <a href="{% url 'fuel_rates' %}" class="text-primary">Set rates here</a>.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const qtyInput = document.getElementById("id_quantity_liters");
+    const priceInput = document.getElementById("id_price_per_liter");
+    const calcTotalSpan = document.getElementById("calcTotal");
+
+    function computeTotal() {
+        const qty = parseFloat(qtyInput.value) || 0;
+        const price = parseFloat(priceInput.value) || 0;
+        const total = (qty * price).toFixed(2);
+        calcTotalSpan.textContent = "₹ " + total;
+    }
+
+    if (qtyInput && priceInput) {
+        qtyInput.addEventListener("input", computeTotal);
+        priceInput.addEventListener("input", computeTotal);
+        computeTotal();
+    }
+});
+</script>
+{% endblock %}
+{% endblock %}

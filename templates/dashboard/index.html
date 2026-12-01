@@ -1,0 +1,217 @@
+{% extends "base/base.html" %}
+
+{% block title %}Dashboard | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-chart-pie text-primary me-2"></i> Fleet Operations Dashboard</h1>
+        <p class="page-subtitle">Real-time industrial fleet fuel metrics, equipment status & spending trends</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'add_fuel' %}" class="btn btn-cat-primary">
+            <i class="fa-solid fa-plus me-1"></i> Record Fuel Entry
+        </a>
+    </div>
+</div>
+
+<!-- KPI Cards Section -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Total Fleet Vehicles</div>
+            <div class="cat-card-value">{{ vehicle_count }}</div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-truck-front text-primary me-1"></i> {{ active_vehicles }} Active Equipment</div>
+            <i class="fa-solid fa-truck-front cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Total Fuel Consumed</div>
+            <div class="cat-card-value">{{ total_liters }} <span class="fs-6 text-muted">L</span></div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-gas-pump text-primary me-1"></i> {{ fuel_count }} Refuel Entries</div>
+            <i class="fa-solid fa-gas-pump cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-accent">
+            <div class="cat-card-title">Total Fuel Spending</div>
+            <div class="cat-card-value">₹ {{ total_cost }}</div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-indian-rupee-sign text-success me-1"></i> Operating Expense</div>
+            <i class="fa-solid fa-indian-rupee-sign cat-card-icon"></i>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="cat-card cat-card-info">
+            <div class="cat-card-title">Daily Consumption</div>
+            <div class="cat-card-value">{{ avg_daily_consumption }} <span class="fs-6 text-muted">L/day</span></div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-fire text-primary me-1"></i> Average Burn Rate</div>
+            <i class="fa-solid fa-chart-line cat-card-icon"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="row g-3 mb-4">
+    <!-- Fuel Consumption Trend Chart -->
+    <div class="col-lg-8">
+        <div class="cat-card h-100">
+            <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-chart-area text-primary me-2"></i> Fuel Consumption & Spend Trend (Past 7 Days)</h5>
+            <div style="position: relative; height:300px;">
+                <canvas id="consumptionChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fleet Status Breakdown Chart -->
+    <div class="col-lg-4">
+        <div class="cat-card h-100">
+            <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-pie-chart text-primary me-2"></i> Fleet Equipment Distribution</h5>
+            <div style="position: relative; height:240px;" class="d-flex justify-content-center">
+                <canvas id="statusChart"></canvas>
+            </div>
+            <div class="d-flex justify-content-around text-center border-top pt-2 mt-2">
+                <div>
+                    <span class="badge-status badge-active">Active</span>
+                    <div class="fw-bold fs-5 mt-1">{{ active_vehicles }}</div>
+                </div>
+                <div>
+                    <span class="badge-status badge-maintenance">Maintenance</span>
+                    <div class="fw-bold fs-5 mt-1">{{ maintenance_vehicles }}</div>
+                </div>
+                <div>
+                    <span class="badge-status badge-inactive">Inactive</span>
+                    <div class="fw-bold fs-5 mt-1">{{ inactive_vehicles }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Fuel Entries Table -->
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold d-flex justify-content-between align-items-center">
+        <span class="text-dark fs-6"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i> Recent Refuel Transactions</span>
+        <a href="{% url 'fuel_list' %}" class="btn btn-sm btn-outline-fuel">View All Logs &raquo;</a>
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Vehicle No.</th>
+                <th>Vehicle Name</th>
+                <th>Driver</th>
+                <th>Fuel Type</th>
+                <th>Quantity (L)</th>
+                <th>Total Cost (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in recent_entries %}
+            <tr>
+                <td>{{ entry.date }}</td>
+                <td class="fw-bold text-primary">{{ entry.vehicle.vehicle_number }}</td>
+                <td>{{ entry.vehicle.vehicle_name }}</td>
+                <td>{{ entry.driver.driver_name|default:"Unassigned" }}</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ entry.fuel_type }}</span></td>
+                <td class="fw-bold">{{ entry.quantity_liters }} L</td>
+                <td class="fw-bold text-success">₹ {{ entry.total_amount }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center py-4 text-muted">No recent fuel entries found. <a href="{% url 'add_fuel' %}" class="text-primary">Record first refuel</a>.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dates = JSON.parse('{{ chart_dates_json|escapejs }}');
+    const liters = JSON.parse('{{ chart_liters_json|escapejs }}');
+    const costs = JSON.parse('{{ chart_costs_json|escapejs }}');
+
+    // Fuel Consumption Line Chart (Blue Palette Only)
+    const ctx1 = document.getElementById('consumptionChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [
+                {
+                    label: 'Fuel Consumed (Liters)',
+                    data: liters,
+                    borderColor: '#1976D2',
+                    backgroundColor: 'rgba(25, 118, 210, 0.12)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.3,
+                    yAxisID: 'y'
+                },
+                {
+                    label: 'Total Cost (₹)',
+                    data: costs,
+                    borderColor: '#0D47A1',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    tension: 0.3,
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top' }
+            },
+            scales: {
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    grid: { color: '#E5E7EB' },
+                    title: { display: true, text: 'Liters (L)' }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    grid: { drawOnChartArea: false },
+                    title: { display: true, text: 'Cost (₹)' }
+                }
+            }
+        }
+    });
+
+    // Vehicle Status Doughnut Chart (Blue & Enterprise Palette)
+    const ctx2 = document.getElementById('statusChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: ['Active', 'Maintenance', 'Inactive'],
+            datasets: [{
+                data: [{{ active_vehicles }}, {{ maintenance_vehicles }}, {{ inactive_vehicles }}],
+                backgroundColor: ['#10B981', '#F59E0B', '#6B7280'],
+                borderWidth: 2,
+                borderColor: '#FFFFFF'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
+{% endblock %}

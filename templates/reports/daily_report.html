@@ -1,0 +1,94 @@
+{% extends "base/base.html" %}
+
+{% block title %}Daily Fuel Report | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-file-contract text-primary me-2"></i> Daily Fuel Report</h1>
+        <p class="page-subtitle">Daily breakdown of fuel consumption, spending, driver logs, and equipment refuels</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="?export=csv{% if date_filter %}&date={{ date_filter }}{% endif %}" class="btn btn-outline-fuel">
+            <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Filter Card -->
+<div class="cat-card mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">Filter by Date</label>
+            <input type="date" name="date" class="form-control" value="{{ date_filter }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-cat-dark w-100">Apply Date</button>
+        </div>
+        <div class="col-md-2">
+            <a href="{% url 'daily_fuel_report' %}" class="btn btn-outline-fuel w-100">Clear Filter</a>
+        </div>
+    </form>
+</div>
+
+<!-- Summary Card -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Filtered Total Liters</div>
+            <div class="cat-card-value">{{ total_qty }} <span class="fs-6 text-muted">L</span></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Filtered Total Spending</div>
+            <div class="cat-card-value">₹ {{ total_cost }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Daily Report Table -->
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold d-flex justify-content-between align-items-center">
+        <span class="text-dark fs-6"><i class="fa-solid fa-list me-2 text-primary"></i> Daily Transaction Log</span>
+        <div>
+            <a href="{% url 'monthly_fuel_report' %}" class="btn btn-sm btn-outline-fuel me-2">Monthly Summary &raquo;</a>
+            <a href="{% url 'vehicle_fuel_report' %}" class="btn btn-sm btn-outline-fuel">Vehicle Report &raquo;</a>
+        </div>
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Vehicle No.</th>
+                <th>Vehicle Name</th>
+                <th>Driver</th>
+                <th>Fuel Type</th>
+                <th>Quantity (L)</th>
+                <th>Price/L (₹)</th>
+                <th>Total Cost (₹)</th>
+                <th>Odometer</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            <tr>
+                <td>{{ entry.date }}</td>
+                <td class="fw-bold text-primary">{{ entry.vehicle.vehicle_number }}</td>
+                <td>{{ entry.vehicle.vehicle_name }}</td>
+                <td>{{ entry.driver.driver_name|default:"Unassigned" }}</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ entry.fuel_type }}</span></td>
+                <td class="fw-bold">{{ entry.quantity_liters }} L</td>
+                <td>₹ {{ entry.price_per_liter }}</td>
+                <td class="fw-bold text-success">₹ {{ entry.total_amount }}</td>
+                <td>{{ entry.odometer_reading }} km</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" class="text-center py-4 text-muted">No fuel transactions found for the selected date.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% load static %}
+<div class="sidebar">
+    <a href="{% url 'dashboard' %}" class="sidebar-brand">
+        <div class="sidebar-brand-icon">FC</div>
+        <div class="sidebar-brand-text">FUEL_<span>CAT</span></div>
+    </a>
+
+    <ul class="sidebar-nav">
+        <li class="nav-header">Main Overview</li>
+        
+        <li class="nav-item">
+            <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Dashboard</span>
+            </a>
+        </li>
+
+        <li class="nav-header">Fleet Operations</li>
+
+        <li class="nav-item">
+            <a href="{% url 'vehicle_list' %}" class="nav-link {% if 'vehicle' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-truck-front"></i>
+                <span>Vehicles Roster</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a href="{% url 'driver_list' %}" class="nav-link {% if 'driver' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-id-card"></i>
+                <span>Drivers Directory</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a href="{% url 'fuel_list' %}" class="nav-link {% if 'fuel' in request.resolver_match.url_name and 'report' not in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-gas-pump"></i>
+                <span>Fuel Log</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a href="{% url 'fuel_rates' %}" class="nav-link {% if 'rate' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+                <span>Fuel Rates</span>
+            </a>
+        </li>
+
+        {% if user.is_superuser or user.profile.role == 'Admin' or user.profile.role == 'Manager' %}
+        <li class="nav-header">Reports & Analytics</li>
+
+        <li class="nav-item">
+            <a href="{% url 'daily_fuel_report' %}" class="nav-link {% if 'report' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-file-contract"></i>
+                <span>Reports</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a href="{% url 'analytics_dashboard' %}" class="nav-link {% if 'analytics' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Fleet Analytics</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a href="{% url 'fuel_predictions' %}" class="nav-link {% if 'prediction' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Predictions</span>
+            </a>
+        </li>
+        {% endif %}
+
+        {% if user.is_superuser or user.profile.role == 'Admin' %}
+        <li class="nav-header">Administration</li>
+        <li class="nav-item">
+            <a href="{% url 'user_list' %}" class="nav-link {% if 'user' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>User Management</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/admin/" target="_blank" class="nav-link">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Django Admin</span>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</div>

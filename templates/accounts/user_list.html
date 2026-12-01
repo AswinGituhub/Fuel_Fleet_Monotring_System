@@ -1,0 +1,56 @@
+{% extends "base/base.html" %}
+
+{% block title %}User Management | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-users-gear text-primary me-2"></i> System User Management</h1>
+        <p class="page-subtitle">Manage system user access, operators, fleet managers, and permissions</p>
+    </div>
+    <a href="{% url 'user_create' %}" class="btn btn-cat-primary">
+        <i class="fa-solid fa-user-plus me-1"></i> Add New User
+    </a>
+</div>
+
+<div class="cat-table-container">
+    <table class="table table-cat">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Date Joined</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td class="fw-bold text-primary">{{ u.username }}</td>
+                <td>{{ u.get_full_name|default:"-" }}</td>
+                <td>{{ u.email|default:"-" }}</td>
+                <td>
+                    <span class="badge {% if u.profile.role == 'Admin' %}bg-primary{% elif u.profile.role == 'Manager' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                        {{ u.profile.role|default:"Operator" }}
+                    </span>
+                </td>
+                <td>
+                    {% if u.is_active %}
+                        <span class="badge-status badge-active">Active</span>
+                    {% else %}
+                        <span class="badge-status badge-inactive">Inactive</span>
+                    {% endif %}
+                </td>
+                <td>{{ u.date_joined|date:"Y-m-d" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center py-4 text-muted">No users found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

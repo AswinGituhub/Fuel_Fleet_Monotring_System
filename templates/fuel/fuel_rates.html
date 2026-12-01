@@ -1,0 +1,1120 @@
+{% extends "base/base.html" %}
+{% load static %}
+
+{% block title %}Enterprise Fuel Rate Analytics Dashboard | FUEL_CAT{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Custom page layout tweaks */
+    .filter-badge {
+        font-size: 0.75rem;
+        background: #E3F2FD;
+        color: #1976D2;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header flex-wrap gap-3">
+    <div>
+        <h1 class="page-title">
+            <i class="fa-solid fa-chart-line text-primary me-2"></i> Fuel Price & Analytics Dashboard
+        </h1>
+        <p class="page-subtitle">Baseline fuel rates, historical price logs, vehicle consumption metrics & fleet intelligence</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <!-- Export Dropdown -->
+        <div class="dropdown">
+            <button class="btn btn-outline-fuel dropdown-toggle" type="button" id="exportDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fa-solid fa-download me-1 text-primary"></i> Export Report
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="exportDropdown">
+                <li><a class="dropdown-item py-2" href="?export=history{% if preset %}&preset={{ preset }}{% endif %}"><i class="fa-solid fa-file-csv text-success me-2"></i> Fuel Rate History (CSV)</a></li>
+                <li><a class="dropdown-item py-2" href="?export=analytics{% if preset %}&preset={{ preset }}{% endif %}"><i class="fa-solid fa-file-excel text-primary me-2"></i> Analytics Summary (CSV)</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item py-2" href="?export=daily"><i class="fa-solid fa-calendar-day me-2 text-info"></i> Daily Fuel Log (CSV)</a></li>
+                <li><a class="dropdown-item py-2" href="?export=weekly"><i class="fa-solid fa-calendar-week me-2 text-warning"></i> Weekly Fuel Log (CSV)</a></li>
+                <li><a class="dropdown-item py-2" href="?export=monthly"><i class="fa-solid fa-calendar-days me-2 text-purple"></i> Monthly Fuel Log (CSV)</a></li>
+            </ul>
+        </div>
+
+        {% if user_is_manager %}
+        <button class="btn btn-cat-primary" data-bs-toggle="modal" data-bs-target="#addRateModal">
+            <i class="fa-solid fa-plus me-1"></i> Update Fuel Rate
+        </button>
+        {% endif %}
+
+        <a href="{% url 'fuel_list' %}" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-gas-pump me-1 text-primary"></i> Fuel Refuel Log
+        </a>
+    </div>
+</div>
+
+<!-- Sticky Calendar & Filter Bar -->
+<div class="sticky-analytics-filter">
+    <form id="filterForm" method="get" class="row g-2 align-items-center">
+        <!-- Preset Date Buttons -->
+        <div class="col-12 col-xl-7 d-flex align-items-center gap-1 flex-wrap preset-btn-group">
+            <span class="fw-bold text-dark fs-7 me-1"><i class="fa-solid fa-calendar-days me-1 text-primary"></i> Date:</span>
+            <input type="hidden" name="preset" id="presetInput" value="{{ preset }}">
+            
+            <button type="button" class="btn preset-btn {% if preset == 'all_time' or not preset %}active{% endif %}" data-preset="all_time">All Time</button>
+            <button type="button" class="btn preset-btn {% if preset == 'today' %}active{% endif %}" data-preset="today">Today</button>
+            <button type="button" class="btn preset-btn {% if preset == 'yesterday' %}active{% endif %}" data-preset="yesterday">Yesterday</button>
+            <button type="button" class="btn preset-btn {% if preset == 'last_7_days' %}active{% endif %}" data-preset="last_7_days">Last 7 Days</button>
+            <button type="button" class="btn preset-btn {% if preset == 'last_30_days' %}active{% endif %}" data-preset="last_30_days">Last 30 Days</button>
+            <button type="button" class="btn preset-btn {% if preset == 'this_month' %}active{% endif %}" data-preset="this_month">This Month</button>
+            <button type="button" class="btn preset-btn {% if preset == 'previous_month' %}active{% endif %}" data-preset="previous_month">Previous Month</button>
+            <button type="button" class="btn preset-btn {% if preset == 'custom' %}active{% endif %}" data-preset="custom">Custom</button>
+        </div>
+
+        <!-- Custom Date Range Pickers (Visible when custom preset selected or date populated) -->
+        <div class="col-12 col-xl-5 d-flex align-items-center gap-2 justify-content-xl-end">
+            <div class="input-group input-group-sm" style="max-width: 140px;">
+                <span class="input-group-text bg-light text-muted border-end-0"><i class="fa-regular fa-calendar"></i></span>
+                <input type="date" class="form-control form-control-sm border-start-0" name="start_date" id="startDateInput" value="{{ start_date }}" placeholder="Start Date">
+            </div>
+            <span class="text-muted fw-bold">-</span>
+            <div class="input-group input-group-sm" style="max-width: 140px;">
+                <span class="input-group-text bg-light text-muted border-end-0"><i class="fa-regular fa-calendar"></i></span>
+                <input type="date" class="form-control form-control-sm border-start-0" name="end_date" id="endDateInput" value="{{ end_date }}" placeholder="End Date">
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#advancedFilters" aria-expanded="false">
+                <i class="fa-solid fa-sliders"></i>
+            </button>
+            <button type="submit" class="btn btn-sm btn-cat-primary px-3">
+                <i class="fa-solid fa-filter me-1"></i> Apply
+            </button>
+            <a href="{% url 'fuel_rates' %}" class="btn btn-sm btn-light border text-muted" title="Reset Filters">
+                <i class="fa-solid fa-rotate-left"></i>
+            </a>
+        </div>
+
+        <!-- Collapsible Advanced Filters -->
+        <div class="collapse col-12 mt-2 {% if fuel_type_filter or vehicle_filter or driver_filter or min_price or max_price or user_filter %}show{% endif %}" id="advancedFilters">
+            <div class="p-3 bg-light rounded-3 border">
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Fuel Type</label>
+                        <select name="fuel_type" class="form-select form-select-sm">
+                            <option value="">All Fuel Types</option>
+                            {% for code, label in fuel_types %}
+                            <option value="{{ code }}" {% if fuel_type_filter == code %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Vehicle</label>
+                        <select name="vehicle_id" class="form-select form-select-sm">
+                            <option value="">All Vehicles</option>
+                            {% for v in vehicles %}
+                            <option value="{{ v.id }}" {% if vehicle_filter == v.id|stringformat:"i" %}selected{% endif %}>{{ v.vehicle_number }} - {{ v.vehicle_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Driver</label>
+                        <select name="driver_id" class="form-select form-select-sm">
+                            <option value="">All Drivers</option>
+                            {% for d in drivers %}
+                            <option value="{{ d.id }}" {% if driver_filter == d.id|stringformat:"i" %}selected{% endif %}>{{ d.driver_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Min Price (₹)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" name="min_price" value="{{ min_price }}" placeholder="0.00">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Max Price (₹)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" name="max_price" value="{{ max_price }}" placeholder="500.00">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fs-7 fw-bold text-muted mb-1">Updated By</label>
+                        <select name="updated_by" class="form-select form-select-sm">
+                            <option value="">All Users</option>
+                            {% for u in users %}
+                            <option value="{{ u.id }}" {% if user_filter == u.id|stringformat:"i" %}selected{% endif %}>{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Section 1: KPI Cards Grid (5 Cards) -->
+<div class="row g-3 mb-4">
+    <!-- KPI 1: Baseline Fuel Rates -->
+    <div class="col-12 col-md-6 col-xl">
+        <div class="analytics-kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-title">Current Fuel Rates</span>
+                <div class="kpi-icon-wrapper kpi-icon-blue">
+                    <i class="fa-solid fa-indian-rupee-sign"></i>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1 my-1">
+                {% for f_type, price in latest_rates.items %}
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold fs-7 text-secondary"><i class="fa-solid fa-gas-pump me-1 text-primary"></i> {{ f_type }}:</span>
+                    <span class="fw-extrabold text-success fs-6">₹ {{ price|floatformat:2 }} <small class="text-muted fs-8">/L</small></span>
+                </div>
+                {% empty %}
+                <div class="kpi-value-main">₹ 0.00</div>
+                {% endfor %}
+            </div>
+            <div class="kpi-subtext border-top pt-2 mt-2">
+                <i class="fa-solid fa-arrows-rotate text-muted me-1"></i> Live active baseline matrix
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI 2: Highest Fuel Price -->
+    <div class="col-12 col-md-6 col-xl">
+        <div class="analytics-kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-title">Highest Price Recorded</span>
+                <div class="kpi-icon-wrapper kpi-icon-red">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                </div>
+            </div>
+            <div>
+                <div class="kpi-value-main text-danger">
+                    ₹ {{ highest_rate_obj.price_per_liter|default:"0.00" }} <small class="fs-7 text-muted">/L</small>
+                </div>
+                <div class="d-flex align-items-center justify-content-between mt-2">
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold">{{ highest_rate_obj.fuel_type|default:"N/A" }}</span>
+                    <span class="fs-8 text-muted"><i class="fa-regular fa-clock me-1"></i> {{ highest_rate_obj.updated_at|date:"d M Y"|default:"-" }}</span>
+                </div>
+            </div>
+            <div class="kpi-subtext border-top pt-2 mt-2">
+                Peak historical rate recorded
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI 3: Lowest Fuel Price -->
+    <div class="col-12 col-md-6 col-xl">
+        <div class="analytics-kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-title">Lowest Price Recorded</span>
+                <div class="kpi-icon-wrapper kpi-icon-green">
+                    <i class="fa-solid fa-arrow-trend-down"></i>
+                </div>
+            </div>
+            <div>
+                <div class="kpi-value-main text-success">
+                    ₹ {{ lowest_rate_obj.price_per_liter|default:"0.00" }} <small class="fs-7 text-muted">/L</small>
+                </div>
+                <div class="d-flex align-items-center justify-content-between mt-2">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">{{ lowest_rate_obj.fuel_type|default:"N/A" }}</span>
+                    <span class="fs-8 text-muted"><i class="fa-regular fa-clock me-1"></i> {{ lowest_rate_obj.updated_at|date:"d M Y"|default:"-" }}</span>
+                </div>
+            </div>
+            <div class="kpi-subtext border-top pt-2 mt-2">
+                Minimum baseline benchmark
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI 4: Average Fuel Price -->
+    <div class="col-12 col-md-6 col-xl">
+        <div class="analytics-kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-title">Average Fuel Rate</span>
+                <div class="kpi-icon-wrapper kpi-icon-purple">
+                    <i class="fa-solid fa-calculator"></i>
+                </div>
+            </div>
+            <div>
+                <div class="kpi-value-main">
+                    ₹ {{ avg_fuel_price|floatformat:2 }} <small class="fs-7 text-muted">/L</small>
+                </div>
+                <div class="fs-8 text-muted mt-2">
+                    Mean calculated across {{ history_logs|length }} rate entries
+                </div>
+            </div>
+            <div class="kpi-subtext border-top pt-2 mt-2">
+                <i class="fa-solid fa-chart-pie text-purple me-1"></i> System-wide baseline mean
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI 5: Price Change Trends -->
+    <div class="col-12 col-md-6 col-xl">
+        <div class="analytics-kpi-card">
+            <div class="kpi-header">
+                <span class="kpi-title">Price Fluctuation</span>
+                <div class="kpi-icon-wrapper kpi-icon-orange">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fs-8 fw-bold text-muted">Today vs Yesterday:</span>
+                    <span class="trend-badge {% if today_change > 0 %}trend-badge-up{% elif today_change < 0 %}trend-badge-down{% else %}trend-badge-neutral{% endif %}">
+                        {% if today_change > 0 %}<i class="fa-solid fa-arrow-up"></i> +₹{{ today_change|floatformat:2 }}{% elif today_change < 0 %}<i class="fa-solid fa-arrow-down"></i> -₹{{ today_change_abs|floatformat:2 }}{% else %}<i class="fa-solid fa-minus"></i> 0.00{% endif %}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fs-8 fw-bold text-muted">Weekly Change:</span>
+                    <span class="trend-badge {% if weekly_change > 0 %}trend-badge-up{% elif weekly_change < 0 %}trend-badge-down{% else %}trend-badge-neutral{% endif %}">
+                        {% if weekly_change > 0 %}<i class="fa-solid fa-arrow-up"></i> +₹{{ weekly_change|floatformat:2 }}{% elif weekly_change < 0 %}<i class="fa-solid fa-arrow-down"></i> -₹{{ weekly_change_abs|floatformat:2 }}{% else %}<i class="fa-solid fa-minus"></i> 0.00{% endif %}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fs-8 fw-bold text-muted">Monthly Change:</span>
+                    <span class="trend-badge {% if monthly_change > 0 %}trend-badge-up{% elif monthly_change < 0 %}trend-badge-down{% else %}trend-badge-neutral{% endif %}">
+                        {% if monthly_change > 0 %}<i class="fa-solid fa-arrow-up"></i> +₹{{ monthly_change|floatformat:2 }}{% elif monthly_change < 0 %}<i class="fa-solid fa-arrow-down"></i> -₹{{ monthly_change_abs|floatformat:2 }}{% else %}<i class="fa-solid fa-minus"></i> 0.00{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="kpi-subtext border-top pt-2 mt-2">
+                Rolling price movement indicators
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 2: Smart AI Insights Panel -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="cat-card p-3">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h6 class="fw-extrabold text-dark m-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i> Dynamic Fleet & Rate Insights Panel
+                </h6>
+                <span class="badge bg-primary-subtle text-primary fw-bold">Live AI Analytics</span>
+            </div>
+            <div class="row g-3">
+                {% for insight in insights %}
+                <div class="col-12 col-md-6 col-xl-3">
+                    <div class="insight-card insight-card-{{ insight.color }}">
+                        <div class="kpi-icon-wrapper kpi-icon-{{ insight.color }} flex-shrink-0">
+                            <i class="fa-solid {{ insight.icon }}"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark fs-7 mb-1">{{ insight.title }}</div>
+                            <div class="text-secondary fs-8 leading-tight">{{ insight.message }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-center py-3 text-muted fs-7">No insights generated for current selection.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 2.5: Calendar Integration & Daily Heatmap -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="calendar-card">
+            <div class="calendar-header">
+                <div>
+                    <h5 class="fw-extrabold text-dark m-0 d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-calendar-days text-primary"></i> 
+                        <span>Daily Fuel Rates & Peak Usage Calendar</span>
+                    </h5>
+                    <p class="text-muted fs-8 mb-0 mt-1">Interactive daily refuel tracking, peak consumption heatmap, max rates & top vehicle attribution</p>
+                </div>
+                
+                <!-- Calendar Controls -->
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Month Selector Controls -->
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="prevMonthBtn"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span class="btn btn-light border fw-bold text-dark disabled px-3" id="calendarMonthTitle">July 2026</span>
+                        <button type="button" class="btn btn-outline-secondary" id="nextMonthBtn"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+
+                    <!-- Equipment Category Filter Dropdown -->
+                    <select class="form-select form-select-sm" id="calendarEquipmentCategory" style="width: 190px;">
+                        <option value="">All Equipment Types</option>
+                        <option value="Dump Truck">Dump Truck</option>
+                        <option value="Loader">Loader</option>
+                        <option value="Grader">Grader</option>
+                        <option value="Bulldozer">Bulldozer</option>
+                        <option value="Excavator">Excavator</option>
+                    </select>
+
+                    <!-- Heatmap Legend -->
+                    <div class="d-flex align-items-center gap-1 border px-2 py-1 rounded bg-light fs-8 ms-xl-2">
+                        <span class="text-muted fw-bold me-1">Heatmap:</span>
+                        <span class="badge heatmap-low text-dark border">Low</span>
+                        <span class="badge heatmap-medium text-dark border">Med</span>
+                        <span class="badge heatmap-high text-dark border">High</span>
+                        <span class="badge heatmap-peak text-danger border border-danger">Peak</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calendar Grid Table -->
+            <div class="calendar-grid" id="calendarGridContainer">
+                <!-- Weekday Headers -->
+                <div class="calendar-weekday-header">Sun</div>
+                <div class="calendar-weekday-header">Mon</div>
+                <div class="calendar-weekday-header">Tue</div>
+                <div class="calendar-weekday-header">Wed</div>
+                <div class="calendar-weekday-header">Thu</div>
+                <div class="calendar-weekday-header">Fri</div>
+                <div class="calendar-weekday-header">Sat</div>
+                
+                <!-- Day Cells populated via JS -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Date Refuel Drill-Down Breakdown -->
+<div class="modal fade" id="dateDetailModal" tabindex="-1" aria-labelledby="dateDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-dark text-white border-0" style="border-radius: 16px 16px 0 0;">
+                <div>
+                    <h5 class="modal-title fw-bold" id="dateDetailModalLabel">
+                        <i class="fa-solid fa-calendar-day text-primary me-2"></i> Daily Refuel Breakdown
+                    </h5>
+                    <span class="fs-8 text-muted" id="modalFormattedDate">Date Details</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Summary Row -->
+                <div class="row g-2 mb-3">
+                    <div class="col-4 text-center p-2 bg-light rounded border">
+                        <div class="fs-8 text-muted fw-bold">TOTAL DISPENSED</div>
+                        <div class="fs-5 fw-extrabold text-primary" id="modalTotalLiters">0.00 L</div>
+                    </div>
+                    <div class="col-4 text-center p-2 bg-light rounded border">
+                        <div class="fs-8 text-muted fw-bold">TOTAL SPENDING</div>
+                        <div class="fs-5 fw-extrabold text-success" id="modalTotalCost">₹ 0.00</div>
+                    </div>
+                    <div class="col-4 text-center p-2 bg-light rounded border">
+                        <div class="fs-8 text-muted fw-bold">REFUELS COUNT</div>
+                        <div class="fs-5 fw-extrabold text-dark" id="modalRefuelCount">0</div>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="table-responsive border rounded">
+                    <table class="table table-cat mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Vehicle # & Name</th>
+                                <th>Equipment</th>
+                                <th>Driver</th>
+                                <th>Fuel</th>
+                                <th class="text-end">Quantity</th>
+                                <th class="text-end">Rate / L</th>
+                                <th class="text-end">Total (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalRefuelsTbody">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 3: Interactive Fuel Rate Trend Charts -->
+<div class="row g-3 mb-4">
+    <!-- Chart 1: Line Chart - Fuel Price Trend -->
+    <div class="col-12 col-xl-8">
+        <div class="chart-card-container">
+            <div class="chart-card-title">
+                <span><i class="fa-solid fa-chart-line text-primary me-2"></i> Fuel Price Trend History</span>
+                <span class="badge bg-light text-muted border font-monospace fs-8">Daily Timeline</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="priceTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart 2: Bar Chart - Average Price by Fuel Type -->
+    <div class="col-12 col-xl-4">
+        <div class="chart-card-container">
+            <div class="chart-card-title">
+                <span><i class="fa-solid fa-chart-column text-success me-2"></i> Avg Price by Fuel Type</span>
+                <span class="badge bg-light text-muted border font-monospace fs-8">Benchmark</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="avgPriceBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart 3: Area Chart - Daily Fuel Price Fluctuation -->
+    <div class="col-12 col-md-6 col-xl-6">
+        <div class="chart-card-container">
+            <div class="chart-card-title">
+                <span><i class="fa-solid fa-chart-area text-warning me-2"></i> Fuel Price Variation Curve</span>
+                <span class="badge bg-light text-muted border font-monospace fs-8">Area Fluctuation</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="priceVariationAreaChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart 4: Monthly Comparison Chart -->
+    <div class="col-12 col-md-6 col-xl-6">
+        <div class="chart-card-container">
+            <div class="chart-card-title">
+                <span><i class="fa-solid fa-calendar-days text-info me-2"></i> Monthly Price Comparison</span>
+                <span class="badge bg-light text-muted border font-monospace fs-8">Month-by-Month</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="monthlyComparisonChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 4: Fuel Consumption & Vehicle Analytics -->
+<div class="row g-3 mb-4">
+    <!-- Top 10 Fuel Consuming Vehicles -->
+    <div class="col-12 col-xl-8">
+        <div class="cat-table-container">
+            <div class="p-3 bg-white border-bottom d-flex align-items-center justify-content-between">
+                <span class="fw-bold text-dark fs-6">
+                    <i class="fa-solid fa-truck-monster text-primary me-2"></i> Top Fuel Consuming Fleet Vehicles
+                </span>
+                <span class="badge bg-primary-subtle text-primary font-monospace">Top 10 Rankings</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-cat mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">#</th>
+                            <th>Vehicle Number & Name</th>
+                            <th>Category</th>
+                            <th class="text-center">Refuel Count</th>
+                            <th class="text-end">Total Liters</th>
+                            <th class="text-end">Total Spending</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in top_vehicles %}
+                        <tr>
+                            <td class="fw-bold text-muted">{{ forloop.counter }}</td>
+                            <td>
+                                <div class="fw-bold text-dark"><i class="fa-solid fa-truck text-secondary me-1"></i> {{ v.vehicle__vehicle_number }}</div>
+                                <div class="fs-8 text-muted">{{ v.vehicle__vehicle_name }}</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ v.vehicle__vehicle_type }}</span></td>
+                            <td class="text-center fw-bold text-secondary">{{ v.refuel_count }}</td>
+                            <td class="text-end fw-extrabold text-primary">{{ v.total_liters|floatformat:2 }} L</td>
+                            <td class="text-end fw-extrabold text-success">₹ {{ v.total_spending|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No fuel entry data available for selected filter window.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Highest Consumption Single Day & Volume Overview -->
+    <div class="col-12 col-xl-4 d-flex flex-column gap-3">
+        <!-- Highest Consumption Day Card -->
+        <div class="cat-card p-3 bg-gradient border-primary">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="fw-bold text-primary fs-7 text-uppercase tracking-wider">
+                    <i class="fa-solid fa-trophy me-1 text-warning"></i> Highest Single-Day Refuel Peak
+                </span>
+                <span class="badge bg-danger text-white">Peak Load</span>
+            </div>
+            {% if highest_daily_entry %}
+            <div class="my-2">
+                <div class="fs-4 fw-extrabold text-dark">{{ highest_daily_entry.daily_liters|floatformat:2 }} <small class="fs-6 text-muted">Liters</small></div>
+                <div class="fw-bold text-secondary fs-6"><i class="fa-solid fa-truck me-1"></i> {{ highest_daily_entry.vehicle__vehicle_number }} - {{ highest_daily_entry.vehicle__vehicle_name }}</div>
+                <div class="fs-8 text-muted mt-1">
+                    <i class="fa-solid fa-user me-1"></i> Driver: {{ highest_daily_entry.driver__driver_name|default:"N/A" }} | 
+                    <i class="fa-solid fa-calendar me-1"></i> {{ highest_daily_entry.date }}
+                </div>
+            </div>
+            <div class="pt-2 border-top d-flex justify-content-between align-items-center fs-7">
+                <span class="text-muted">Total Cost:</span>
+                <span class="fw-bold text-success">₹ {{ highest_daily_entry.daily_cost|floatformat:2 }}</span>
+            </div>
+            {% else %}
+            <div class="text-muted fs-7 py-3 text-center">No peak entry recorded.</div>
+            {% endif %}
+        </div>
+
+        <!-- Fuel Usage Trend Chart Card -->
+        <div class="chart-card-container flex-grow-1">
+            <div class="chart-card-title">
+                <span><i class="fa-solid fa-chart-bar text-purple me-2"></i> Usage by Top Vehicles</span>
+            </div>
+            <div class="canvas-wrapper" style="height: 180px;">
+                <canvas id="vehicleUsageChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 5: Time-Based Analytics Breakdown Tabs -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="cat-card p-3">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                <h6 class="fw-bold text-dark m-0">
+                    <i class="fa-solid fa-calendar-check text-primary me-2"></i> Operational Period Summaries (Daily / Weekly / Monthly)
+                </h6>
+                <ul class="nav nav-pills nav-fill bg-light p-1 rounded-3" id="periodTabs" role="tablist" style="max-width: 380px;">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active py-1 px-3 fs-7 fw-bold" id="daily-tab" data-bs-toggle="tab" data-bs-target="#daily-panel" type="button" role="tab">Daily</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link py-1 px-3 fs-7 fw-bold" id="weekly-tab" data-bs-toggle="tab" data-bs-target="#weekly-panel" type="button" role="tab">Weekly</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link py-1 px-3 fs-7 fw-bold" id="monthly-tab" data-bs-toggle="tab" data-bs-target="#monthly-panel" type="button" role="tab">Monthly</button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="tab-content" id="periodTabsContent">
+                <!-- Daily Panel -->
+                <div class="tab-pane fade show active" id="daily-panel" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-2 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Transactions</div>
+                            <div class="fs-4 fw-extrabold text-primary mt-1">{{ daily_stats.transactions }}</div>
+                        </div>
+                        <div class="col-6 col-md-2 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Liters Dispensed</div>
+                            <div class="fs-4 fw-extrabold text-dark mt-1">{{ daily_stats.liters|floatformat:2 }} L</div>
+                        </div>
+                        <div class="col-6 col-md-2 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Total Cost</div>
+                            <div class="fs-4 fw-extrabold text-success mt-1">₹ {{ daily_stats.cost|floatformat:2 }}</div>
+                        </div>
+                        <div class="col-6 col-md-2 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Most Used Fuel</div>
+                            <div class="fs-6 fw-bold text-secondary mt-2"><span class="badge bg-secondary-subtle text-secondary">{{ daily_stats.most_used_fuel }}</span></div>
+                        </div>
+                        <div class="col-6 col-md-2 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Most Active Vehicle</div>
+                            <div class="fs-6 fw-bold text-dark mt-2">{{ daily_stats.most_active_vehicle }}</div>
+                        </div>
+                        <div class="col-6 col-md-2 text-center">
+                            <div class="text-muted fs-8 fw-bold uppercase">Most Active Driver</div>
+                            <div class="fs-6 fw-bold text-dark mt-2">{{ daily_stats.most_active_driver }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weekly Panel -->
+                <div class="tab-pane fade" id="weekly-panel" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Weekly Liters Dispensed</div>
+                            <div class="fs-4 fw-extrabold text-primary mt-1">{{ weekly_stats.liters|floatformat:2 }} Liters</div>
+                        </div>
+                        <div class="col-6 col-md-4 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Weekly Spending</div>
+                            <div class="fs-4 fw-extrabold text-success mt-1">₹ {{ weekly_stats.cost|floatformat:2 }}</div>
+                        </div>
+                        <div class="col-6 col-md-4 text-center">
+                            <div class="text-muted fs-8 fw-bold uppercase">Weekly Average Rate</div>
+                            <div class="fs-4 fw-extrabold text-purple mt-1">₹ {{ weekly_stats.avg_price|floatformat:2 }} /L</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Panel -->
+                <div class="tab-pane fade" id="monthly-panel" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Monthly Total Liters</div>
+                            <div class="fs-4 fw-extrabold text-primary mt-1">{{ monthly_stats.liters|floatformat:2 }} Liters</div>
+                        </div>
+                        <div class="col-6 col-md-4 text-center border-end">
+                            <div class="text-muted fs-8 fw-bold uppercase">Monthly Total Spend</div>
+                            <div class="fs-4 fw-extrabold text-success mt-1">₹ {{ monthly_stats.cost|floatformat:2 }}</div>
+                        </div>
+                        <div class="col-6 col-md-4 text-center">
+                            <div class="text-muted fs-8 fw-bold uppercase">Avg Daily Consumption</div>
+                            <div class="fs-4 fw-extrabold text-warning mt-1">{{ monthly_stats.avg_daily|floatformat:2 }} L / Day</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Section 6: Fuel Price History Log Timeline Table -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="cat-table-container">
+            <div class="p-3 bg-white border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <span class="fw-extrabold text-dark fs-6">
+                        <i class="fa-solid fa-clock-rotate-left text-primary me-2"></i> Fuel Price History Timeline Log
+                    </span>
+                    <span class="ms-2 filter-badge">{{ history_logs|length }} Records</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fs-8 text-muted fw-bold">Sort By:</span>
+                    <select class="form-select form-select-sm" style="width: 170px;" onchange="location.href=updateQueryParam('sort_by', this.value);">
+                        <option value="date_desc" {% if sort_by == 'date_desc' %}selected{% endif %}>Recently Updated</option>
+                        <option value="date_asc" {% if sort_by == 'date_asc' %}selected{% endif %}>Oldest First</option>
+                        <option value="fuel_type" {% if sort_by == 'fuel_type' %}selected{% endif %}>Fuel Type</option>
+                        <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+                        <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-cat mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Fuel Type</th>
+                            <th>Price / Liter</th>
+                            <th>Date & Time</th>
+                            <th>Updated By User</th>
+                            <th>Previous Rate</th>
+                            <th>Price Difference</th>
+                            <th class="text-center">Trend Indicator</th>
+                            <th class="text-end">% Change</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in history_logs %}
+                        <tr>
+                            <td class="fw-extrabold text-dark">
+                                <i class="fa-solid fa-gas-pump text-primary me-2"></i> {{ log.fuel_type }}
+                            </td>
+                            <td class="fw-extrabold text-success fs-6">₹ {{ log.price_per_liter|floatformat:2 }}</td>
+                            <td class="text-muted fs-8">
+                                <i class="fa-regular fa-calendar-check me-1"></i> {{ log.updated_at|date:"Y-m-d H:i" }}
+                            </td>
+                            <td>
+                                {% if log.updated_by %}
+                                <span class="badge bg-light text-dark border"><i class="fa-solid fa-user-check text-primary me-1"></i> {{ log.updated_by.username }}</span>
+                                {% else %}
+                                <span class="badge bg-light text-muted border"><i class="fa-solid fa-gear me-1"></i> System Baseline</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold text-secondary">
+                                {% if log.previous_price %}₹ {{ log.previous_price|floatformat:2 }}{% else %}<span class="text-muted fs-8">-</span>{% endif %}
+                            </td>
+                            <td class="fw-bold">
+                                {% if log.indicator == 'increase' %}
+                                    <span class="text-success">+₹ {{ log.difference|floatformat:2 }}</span>
+                                {% elif log.indicator == 'decrease' %}
+                                    <span class="text-danger">-₹ {{ log.abs_difference|floatformat:2 }}</span>
+                                {% else %}
+                                    <span class="text-muted">₹ 0.00</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <span class="badge badge-rate-{{ log.indicator }} px-2 py-1">
+                                    <i class="fa-solid {{ log.icon }} me-1"></i> {{ log.indicator|title }}
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold">
+                                {% if log.percentage_change > 0 %}
+                                    <span class="{% if log.indicator == 'increase' %}text-success{% else %}text-danger{% endif %}">{{ log.percentage_change|floatformat:2 }}%</span>
+                                {% else %}
+                                    <span class="text-muted">0.00%</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-clock me-2"></i> No rate history records match the current filter selection.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add / Update Fuel Rate Form -->
+<div class="modal fade" id="addRateModal" tabindex="-1" aria-labelledby="addRateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-primary text-white border-0" style="border-radius: 16px 16px 0 0;">
+                <h5 class="modal-title fw-bold" id="addRateModalLabel">
+                    <i class="fa-solid fa-plus-circle me-2"></i> Add / Update Fuel Baseline Rate
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    {% if user_is_manager %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Fuel Type *</label>
+                        {{ form.fuel_type }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Price Per Liter (₹) *</label>
+                        {{ form.price_per_liter }}
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning border-0 mb-0">
+                        <i class="fa-solid fa-lock me-2"></i> You must be a Manager or Admin to update fuel rates.
+                    </div>
+                    {% endif %}
+                </div>
+                {% if user_is_manager %}
+                <div class="modal-footer bg-light border-0" style="border-radius: 0 0 16px 16px;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-cat-primary px-4">
+                        <i class="fa-solid fa-save me-1"></i> Save Baseline Rate
+                    </button>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Parse JSON Chart Datasets safely
+        const chartTrendData = JSON.parse('{{ chart_price_trend_json|escapejs }}');
+        const chartAvgData = JSON.parse('{{ chart_avg_price_json|escapejs }}');
+        const chartVariationData = JSON.parse('{{ chart_price_variation_json|escapejs }}');
+        const chartMonthlyData = JSON.parse('{{ chart_monthly_json|escapejs }}');
+        const chartVehicleUsageData = JSON.parse('{{ chart_vehicle_usage_json|escapejs }}');
+
+        // Color Palette
+        const colors = {
+            diesel: '#1976D2',
+            petrol: '#EF4444',
+            cng: '#10B981',
+            purple: '#8B5CF6',
+            amber: '#F59E0B'
+        };
+
+        // 1. Line Chart: Fuel Price Trend
+        const ctxTrend = document.getElementById('priceTrendChart').getContext('2d');
+        new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: chartTrendData.labels,
+                datasets: [
+                    {
+                        label: 'Diesel (₹/L)',
+                        data: chartTrendData.diesel,
+                        borderColor: colors.diesel,
+                        backgroundColor: 'rgba(25, 118, 210, 0.1)',
+                        tension: 0.3,
+                        fill: false,
+                        pointRadius: 4
+                    },
+                    {
+                        label: 'Petrol (₹/L)',
+                        data: chartTrendData.petrol,
+                        borderColor: colors.petrol,
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        tension: 0.3,
+                        fill: false,
+                        pointRadius: 4
+                    },
+                    {
+                        label: 'CNG (₹/L)',
+                        data: chartTrendData.cng,
+                        borderColor: colors.cng,
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.3,
+                        fill: false,
+                        pointRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: { mode: 'index', intersect: false }
+                },
+                scales: {
+                    y: { beginAtZero: false, title: { display: true, text: 'Price (₹ / L)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 2. Bar Chart: Average Price by Fuel Type
+        const ctxAvg = document.getElementById('avgPriceBarChart').getContext('2d');
+        new Chart(ctxAvg, {
+            type: 'bar',
+            data: {
+                labels: chartAvgData.labels,
+                datasets: [{
+                    label: 'Avg Price (₹/L)',
+                    data: chartAvgData.data,
+                    backgroundColor: [colors.diesel, colors.petrol, colors.cng],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        // 3. Area Chart: Fuel Price Variation
+        const ctxVar = document.getElementById('priceVariationAreaChart').getContext('2d');
+        new Chart(ctxVar, {
+            type: 'line',
+            data: {
+                labels: chartVariationData.labels,
+                datasets: [{
+                    label: 'Rate Curve (₹)',
+                    data: chartVariationData.data,
+                    borderColor: colors.amber,
+                    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: false } }
+            }
+        });
+
+        // 4. Monthly Comparison Chart
+        const ctxMonthly = document.getElementById('monthlyComparisonChart').getContext('2d');
+        new Chart(ctxMonthly, {
+            type: 'bar',
+            data: {
+                labels: chartMonthlyData.labels,
+                datasets: [
+                    { label: 'Diesel', data: chartMonthlyData.diesel, backgroundColor: colors.diesel, borderRadius: 6 },
+                    { label: 'Petrol', data: chartMonthlyData.petrol, backgroundColor: colors.petrol, borderRadius: 6 },
+                    { label: 'CNG', data: chartMonthlyData.cng, backgroundColor: colors.cng, borderRadius: 6 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        // 5. Vehicle Fuel Usage Trend Chart
+        const ctxVehicle = document.getElementById('vehicleUsageChart').getContext('2d');
+        new Chart(ctxVehicle, {
+            type: 'bar',
+            data: {
+                labels: chartVehicleUsageData.labels,
+                datasets: [{
+                    label: 'Liters Dispensed',
+                    data: chartVehicleUsageData.data,
+                    backgroundColor: colors.purple,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true }, x: { display: false } }
+            }
+        });
+
+        // Preset Button Handler
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const preset = this.getAttribute('data-preset');
+                document.getElementById('presetInput').value = preset;
+                
+                // Clear custom dates unless preset is custom
+                if (preset !== 'custom') {
+                    document.getElementById('startDateInput').value = '';
+                    document.getElementById('endDateInput').value = '';
+                }
+                
+                document.getElementById('filterForm').submit();
+            });
+        });
+
+        // ==========================================
+        // CALENDAR WIDGET & DRILL-DOWN MODAL LOGIC
+        // ==========================================
+        let currentCalYear = 2026;
+        let currentCalMonth = 7;
+
+        function fetchAndRenderCalendar(year, month, category) {
+            const container = document.getElementById('calendarGridContainer');
+            if (!container) return;
+
+            const url = `/fuel/calendar-data/?year=${year}&month=${month}&category=${encodeURIComponent(category || '')}`;
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    currentCalYear = data.year;
+                    currentCalMonth = data.month;
+                    const titleEl = document.getElementById('calendarMonthTitle');
+                    if (titleEl) titleEl.innerText = data.month_name;
+
+                    // Clear existing day cells (preserve 7 weekday headers)
+                    const headers = Array.from(container.children).slice(0, 7);
+                    container.innerHTML = '';
+                    headers.forEach(h => container.appendChild(h));
+
+                    // Empty padding cells for start of month
+                    for (let i = 0; i < data.first_weekday; i++) {
+                        const emptyCell = document.createElement('div');
+                        emptyCell.className = 'calendar-day-cell calendar-cell-empty';
+                        container.appendChild(emptyCell);
+                    }
+
+                    // Render day cells
+                    data.days.forEach(day => {
+                        const cell = document.createElement('div');
+                        const isToday = (new Date().toISOString().slice(0, 10) === day.date_str);
+                        cell.className = `calendar-day-cell heatmap-${day.intensity} ${isToday ? 'today' : ''}`;
+                        cell.setAttribute('data-date', day.date_str);
+
+                        let contentHTML = `
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="calendar-day-number">${day.day_num}</span>
+                                ${day.max_rate > 0 ? `<span class="fs-8 fw-bold text-success">₹${day.max_rate.toFixed(2)}</span>` : ''}
+                            </div>
+                        `;
+
+                        if (day.total_liters > 0) {
+                            contentHTML += `
+                                <div class="my-1">
+                                    <div class="fw-extrabold text-primary fs-7">${day.total_liters.toFixed(1)} L</div>
+                                    ${day.top_vehicle_number ? `<div class="top-vehicle-chip text-muted" title="${day.top_vehicle_name}"><i class="fa-solid fa-truck text-secondary"></i> ${day.top_vehicle_number}</div>` : ''}
+                                </div>
+                            `;
+                        } else {
+                            contentHTML += `<div class="fs-8 text-muted py-2">-</div>`;
+                        }
+
+                        cell.innerHTML = contentHTML;
+
+                        // Click to open drill-down modal
+                        cell.addEventListener('click', function() {
+                            openDateDrillDownModal(day.date_str);
+                        });
+
+                        container.appendChild(cell);
+                    });
+                })
+                .catch(err => console.error("Error loading calendar data:", err));
+        }
+
+        // Drill-down Modal Opener
+        function openDateDrillDownModal(dateStr) {
+            const categorySelect = document.getElementById('calendarEquipmentCategory');
+            const category = categorySelect ? categorySelect.value : '';
+            const url = `/fuel/calendar-data/?date=${dateStr}&category=${encodeURIComponent(category || '')}`;
+            
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('modalFormattedDate').innerText = data.formatted_date + (category ? ` (${category})` : '');
+                    document.getElementById('modalTotalLiters').innerText = `${data.total_liters.toFixed(2)} L`;
+                    document.getElementById('modalTotalCost').innerText = `₹ ${data.total_cost.toFixed(2)}`;
+                    document.getElementById('modalRefuelCount').innerText = data.refuel_count;
+
+                    const tbody = document.getElementById('modalRefuelsTbody');
+                    tbody.innerHTML = '';
+
+                    if (data.refuels.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No refuels recorded on ${data.formatted_date}.</td></tr>`;
+                    } else {
+                        data.refuels.forEach(r => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>
+                                    <div class="fw-bold text-dark"><i class="fa-solid fa-truck text-primary me-1"></i> ${r.vehicle_number}</div>
+                                    <div class="fs-8 text-muted">${r.vehicle_name}</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">${r.vehicle_type}</span></td>
+                                <td>${r.driver_name}</td>
+                                <td><span class="badge bg-primary-subtle text-primary">${r.fuel_type}</span></td>
+                                <td class="text-end fw-bold text-primary">${r.quantity_liters.toFixed(2)} L</td>
+                                <td class="text-end fw-bold text-success">₹ ${r.price_per_liter.toFixed(2)}</td>
+                                <td class="text-end fw-extrabold text-success">₹ ${r.total_amount.toFixed(2)}</td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+                    }
+
+                    const modal = new bootstrap.Modal(document.getElementById('dateDetailModal'));
+                    modal.show();
+                })
+                .catch(err => console.error("Error fetching drill-down data:", err));
+        }
+
+        // Initial Calendar Load
+        fetchAndRenderCalendar(currentCalYear, currentCalMonth, '');
+
+        // Calendar Controls Events
+        document.getElementById('prevMonthBtn')?.addEventListener('click', function() {
+            currentCalMonth--;
+            if (currentCalMonth < 1) {
+                currentCalMonth = 12;
+                currentCalYear--;
+            }
+            const cat = document.getElementById('calendarEquipmentCategory').value;
+            fetchAndRenderCalendar(currentCalYear, currentCalMonth, cat);
+        });
+
+        document.getElementById('nextMonthBtn')?.addEventListener('click', function() {
+            currentCalMonth++;
+            if (currentCalMonth > 12) {
+                currentCalMonth = 1;
+                currentCalYear++;
+            }
+            const cat = document.getElementById('calendarEquipmentCategory').value;
+            fetchAndRenderCalendar(currentCalYear, currentCalMonth, cat);
+        });
+
+        document.getElementById('calendarEquipmentCategory')?.addEventListener('change', function() {
+            fetchAndRenderCalendar(currentCalYear, currentCalMonth, this.value);
+        });
+    });
+
+    // Utility function to update query params
+    function updateQueryParam(key, value) {
+        const url = new URL(window.location.href);
+        url.searchParams.set(key, value);
+        return url.href;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base/base.html" %}
+
+{% block title %}Vehicle-wise Fuel Report | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-truck-front text-primary me-2"></i> Vehicle-wise Fuel Report</h1>
+        <p class="page-subtitle">Detailed fuel history, mileage, and cost breakdown per equipment</p>
+    </div>
+    {% if selected_vehicle %}
+    <div class="d-flex gap-2">
+        <a href="?vehicle_id={{ selected_vehicle.id }}&export=csv" class="btn btn-outline-fuel">
+            <i class="fa-solid fa-file-csv me-1"></i> Export Vehicle CSV
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Select Vehicle Form -->
+<div class="cat-card mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label">Select Equipment / Vehicle</label>
+            <select name="vehicle_id" class="form-select" onchange="this.form.submit()">
+                <option value="">-- Choose a Vehicle --</option>
+                {% for v in vehicles %}
+                    <option value="{{ v.id }}" {% if selected_vehicle.id == v.id %}selected{% endif %}>
+                        {{ v.vehicle_number }} - {{ v.vehicle_name }} ({{ v.vehicle_type }})
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-cat-dark w-100">Load History</button>
+        </div>
+    </form>
+</div>
+
+{% if selected_vehicle %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Total Fuel Consumed</div>
+            <div class="cat-card-value">{{ total_liters }} <span class="fs-6 text-muted">L</span></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Total Spend</div>
+            <div class="cat-card-value">₹ {{ total_cost }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="cat-card cat-card-accent">
+            <div class="cat-card-title">Current Odometer</div>
+            <div class="cat-card-value">{{ selected_vehicle.odometer }} <span class="fs-6 text-muted">km</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold text-dark fs-6">
+        <i class="fa-solid fa-list me-2 text-primary"></i> Fuel History for {{ selected_vehicle.vehicle_number }}
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Driver</th>
+                <th>Odometer Reading</th>
+                <th>Quantity (L)</th>
+                <th>Price/L (₹)</th>
+                <th>Total Cost (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            <tr>
+                <td>{{ entry.date }}</td>
+                <td>{{ entry.driver.driver_name|default:"Unassigned" }}</td>
+                <td>{{ entry.odometer_reading }} km</td>
+                <td class="fw-bold">{{ entry.quantity_liters }} L</td>
+                <td>₹ {{ entry.price_per_liter }}</td>
+                <td class="fw-bold text-success">₹ {{ entry.total_amount }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center py-4 text-muted">No fuel entries for this vehicle.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="cat-card text-center py-5">
+    <i class="fa-solid fa-truck-front fa-3x text-primary mb-3"></i>
+    <h5>Please select a vehicle from the dropdown above to view its detailed report.</h5>
+</div>
+{% endif %}
+{% endblock %}

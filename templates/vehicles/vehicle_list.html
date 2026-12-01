@@ -1,0 +1,130 @@
+{% extends "base/base.html" %}
+
+{% block title %}Fleet Vehicles | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-truck-front text-primary me-2"></i> Fleet Equipment & Vehicles</h1>
+        <p class="page-subtitle">Manage FUEL_CAT equipment roster, operational status, and specifications</p>
+    </div>
+    {% if user.is_superuser or user.profile.role == 'Admin' or user.profile.role == 'Manager' %}
+    <a href="{% url 'vehicle_create' %}" class="btn btn-cat-primary">
+        <i class="fa-solid fa-plus me-1"></i> Add New Vehicle
+    </a>
+    {% endif %}
+</div>
+
+<!-- Search & Filters -->
+<div class="cat-card mb-4">
+    <form method="get" class="row g-3">
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                <input type="text" name="search" class="form-control" placeholder="Search number, name, manufacturer..." value="{{ search_query }}">
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="type" class="form-select" onchange="this.form.submit()">
+                <option value="">-- Filter by Equipment Type --</option>
+                {% for code, label in vehicle_types %}
+                    <option value="{{ code }}" {% if type_filter == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select" onchange="this.form.submit()">
+                <option value="">-- Filter by Status --</option>
+                {% for code, label in status_choices %}
+                    <option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-cat-dark w-100">Filter</button>
+            <a href="?export=csv{% if search_query %}&search={{ search_query }}{% endif %}{% if type_filter %}&type={{ type_filter }}{% endif %}" class="btn btn-outline-fuel" title="Export CSV">
+                <i class="fa-solid fa-file-csv fs-5"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Vehicles Table -->
+<div class="cat-table-container">
+    <table class="table table-cat">
+        <thead>
+            <tr>
+                <th>Vehicle No.</th>
+                <th>Vehicle Name</th>
+                <th>Type</th>
+                <th>Fuel Type</th>
+                <th>Tank (L)</th>
+                <th>Odometer</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for vehicle in page_obj %}
+            <tr>
+                <td class="fw-bold text-primary">
+                    <a href="{% url 'vehicle_detail' vehicle.pk %}" class="text-decoration-none text-primary fw-bold">
+                        {{ vehicle.vehicle_number }}
+                    </a>
+                </td>
+                <td>{{ vehicle.vehicle_name }}</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ vehicle.vehicle_type }}</span></td>
+                <td><i class="fa-solid fa-gas-pump me-1 text-primary"></i> {{ vehicle.fuel_type }}</td>
+                <td>{{ vehicle.tank_capacity }} L</td>
+                <td>{{ vehicle.odometer }} km</td>
+                <td>
+                    {% if vehicle.status == 'Active' %}
+                        <span class="badge-status badge-active">Active</span>
+                    {% elif vehicle.status == 'Maintenance' %}
+                        <span class="badge-status badge-maintenance">Maintenance</span>
+                    {% else %}
+                        <span class="badge-status badge-inactive">Inactive</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <a href="{% url 'vehicle_detail' vehicle.pk %}" class="btn btn-sm btn-light border me-1" title="View Detail">
+                        <i class="fa-solid fa-eye text-primary"></i>
+                    </a>
+                    {% if user.is_superuser or user.profile.role == 'Admin' or user.profile.role == 'Manager' %}
+                    <a href="{% url 'vehicle_update' vehicle.pk %}" class="btn btn-sm btn-light border me-1" title="Edit">
+                        <i class="fa-solid fa-pen-to-square text-dark"></i>
+                    </a>
+                    <a href="{% url 'vehicle_delete' vehicle.pk %}" class="btn btn-sm btn-light border" title="Delete">
+                        <i class="fa-solid fa-trash text-danger"></i>
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center py-4 text-muted">No vehicles found matching your criteria.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&search={{ search_query }}">&laquo; Prev</a></li>
+        {% endif %}
+        {% for page in page_obj.paginator.page_range %}
+            <li class="page-item {% if page_obj.number == page %}active{% endif %}">
+                <a class="page-link" href="?page={{ page }}&search={{ search_query }}">{{ page }}</a>
+            </li>
+        {% endfor %}
+        {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&search={{ search_query }}">Next &raquo;</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

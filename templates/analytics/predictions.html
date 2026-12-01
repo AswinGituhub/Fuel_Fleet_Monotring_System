@@ -1,0 +1,82 @@
+{% extends "base/base.html" %}
+
+{% block title %}Fuel Predictions | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i> Intelligent Fuel & Cost Forecast</h1>
+        <p class="page-subtitle">Predictive fuel requirements, next refuel dates, and future expense forecasting</p>
+    </div>
+    <a href="{% url 'analytics_dashboard' %}" class="btn btn-outline-fuel">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Analytics
+    </a>
+</div>
+
+<!-- Forecast Card Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Projected Next Month Fuel Budget</div>
+            <div class="cat-card-value text-dark">₹ {{ total_predicted_cost_next_month }}</div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-calculator text-primary me-1"></i> Estimated based on consumption velocity</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Active Monitored Equipment</div>
+            <div class="cat-card-value text-primary">{{ predictions|length }} <span class="fs-6 text-muted">Vehicles</span></div>
+            <div class="text-muted small mt-2"><i class="fa-solid fa-robot text-primary me-1"></i> Automated Trend Analysis Engine</div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Predictions Matrix -->
+<div class="cat-table-container">
+    <div class="p-3 bg-white border-bottom fw-bold text-dark fs-6">
+        <i class="fa-solid fa-chart-line text-primary me-2"></i> Equipment Refuel & Budget Forecast Table
+    </div>
+    <table class="table table-cat mb-0">
+        <thead>
+            <tr>
+                <th>Vehicle No.</th>
+                <th>Vehicle Name & Type</th>
+                <th>Tank Capacity</th>
+                <th>Daily Burn Rate</th>
+                <th>Est. Days to Refuel</th>
+                <th>Predicted Next Refuel</th>
+                <th>Est. Monthly Liters</th>
+                <th>Est. Monthly Cost (₹)</th>
+                <th>Confidence</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in predictions %}
+            <tr>
+                <td class="fw-bold text-primary">{{ item.vehicle.vehicle_number }}</td>
+                <td>{{ item.vehicle.vehicle_name }} <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ item.vehicle.vehicle_type }}</span></td>
+                <td>{{ item.vehicle.tank_capacity }} L</td>
+                <td class="fw-bold text-dark">{{ item.avg_daily_liters }} L/day</td>
+                <td class="fw-bold text-primary">{{ item.days_to_empty }} days</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle p-2">{{ item.next_refuel_date }}</span></td>
+                <td>{{ item.estimated_monthly_liters }} L</td>
+                <td class="fw-bold text-success fs-6">₹ {{ item.estimated_monthly_cost }}</td>
+                <td>
+                    {% if item.confidence == 'High' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">High Confidence</span>
+                    {% elif item.confidence == 'Medium' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">Medium</span>
+                    {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border">Basic / Low</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" class="text-center py-4 text-muted">No prediction data available. Add vehicles and fuel entries to generate forecasts.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

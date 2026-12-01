@@ -1,0 +1,110 @@
+{% extends "base/base.html" %}
+
+{% block title %}Fuel Transactions Log | FUEL_CAT Fleet System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-gas-pump text-primary me-2"></i> Fuel Transactions Log</h1>
+        <p class="page-subtitle">Track refuel records, costs, driver assignments, and odometer readings</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'fuel_rates' %}" class="btn btn-outline-fuel">
+            <i class="fa-solid fa-indian-rupee-sign me-1"></i> Fuel Rates
+        </a>
+        <a href="{% url 'add_fuel' %}" class="btn btn-cat-primary">
+            <i class="fa-solid fa-plus me-1"></i> Record Fuel Entry
+        </a>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="cat-card cat-card-primary">
+            <div class="cat-card-title">Total Fuel Dispensed</div>
+            <div class="cat-card-value">{{ total_liters }} <span class="fs-6 text-muted">Liters</span></div>
+            <i class="fa-solid fa-gas-pump cat-card-icon"></i>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="cat-card cat-card-secondary">
+            <div class="cat-card-title">Total Fuel Spending</div>
+            <div class="cat-card-value">₹ {{ total_cost }}</div>
+            <i class="fa-solid fa-indian-rupee-sign cat-card-icon"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="cat-card mb-4">
+    <form method="get" class="row g-3">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                <input type="text" name="search" class="form-control" placeholder="Search vehicle number, name, or driver..." value="{{ search_query }}">
+            </div>
+        </div>
+        <div class="col-md-4">
+            <select name="fuel_type" class="form-select" onchange="this.form.submit()">
+                <option value="">-- All Fuel Types --</option>
+                {% for code, label in fuel_types %}
+                    <option value="{{ code }}" {% if fuel_type_filter == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-cat-dark w-100">Filter</button>
+        </div>
+    </form>
+</div>
+
+<!-- Entries Table -->
+<div class="cat-table-container">
+    <table class="table table-cat">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Vehicle</th>
+                <th>Driver</th>
+                <th>Fuel Type</th>
+                <th>Quantity (L)</th>
+                <th>Price/L (₹)</th>
+                <th>Total Cost (₹)</th>
+                <th>Odometer</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            <tr>
+                <td>{{ entry.date }}</td>
+                <td class="fw-bold">
+                    <a href="{% url 'vehicle_detail' entry.vehicle.pk %}" class="text-decoration-none text-primary fw-bold">
+                        {{ entry.vehicle.vehicle_number }}
+                    </a>
+                </td>
+                <td>{{ entry.driver.driver_name|default:"-" }}</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ entry.fuel_type }}</span></td>
+                <td class="fw-bold">{{ entry.quantity_liters }} L</td>
+                <td>₹ {{ entry.price_per_liter }}</td>
+                <td class="fw-bold text-success">₹ {{ entry.total_amount }}</td>
+                <td>{{ entry.odometer_reading }} km</td>
+                <td class="text-end">
+                    <a href="{% url 'edit_fuel' entry.pk %}" class="btn btn-sm btn-light border me-1" title="Edit">
+                        <i class="fa-solid fa-pen-to-square text-dark"></i>
+                    </a>
+                    <a href="{% url 'delete_fuel' entry.pk %}" class="btn btn-sm btn-light border" title="Delete">
+                        <i class="fa-solid fa-trash text-danger"></i>
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" class="text-center py-4 text-muted">No fuel entries found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
